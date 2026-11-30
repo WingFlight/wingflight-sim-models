@@ -3,11 +3,16 @@
 Flight models for running [Wingflight](https://github.com/WingFlight/wingflight-firmware)
 in simulation: its SITL target flies these models in [JSBSim](https://github.com/JSBSim-Team/jsbsim).
 
+| Path | What | Docs |
+|---|---|---|
+| `jsbsim/aircraft/wingflight_3d_2m` | 2 m 3D aerobatic plane, 12S brushless, 22x10 prop | [aircraft-model.md](docs/aircraft-model.md) |
+| `jsbsim/aircraft/wingflight_edf_jet` | 90 mm EDF jet with thrust vectoring | [edf-jet-model.md](docs/edf-jet-model.md) |
+| `jsbsim/aircraft/wingflight_stol_1m6` | 1.6 m STOL plane with flaps | [stol-flaps-model.md](docs/stol-flaps-model.md) |
+
+The docs give each model's baseline numbers, validation results and tuning handles.
+
 | Path | What |
 |---|---|
-| `jsbsim/aircraft/wingflight_3d_2m` | 2 m 3D aerobatic plane, 12S brushless, 22x10 prop |
-| `jsbsim/aircraft/wingflight_edf_jet` | 90 mm EDF jet with thrust vectoring |
-| `jsbsim/aircraft/wingflight_stol_1m6` | 1.6 m STOL plane with flaps |
 | `presets/` | Wingflight CLI presets matching the models (SITL sensors, TVC jet, flaps) |
 | `flightgear/Aircraft/` | FlightGear wrappers to watch the models fly. They reuse FlightGear's own Edge 540, Fi 156 Storch and MiG-15 3D models (not included here; install those aircraft in FlightGear) |
 
