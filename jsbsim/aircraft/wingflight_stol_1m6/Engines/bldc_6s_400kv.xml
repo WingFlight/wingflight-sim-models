@@ -1,0 +1,22 @@
+<?xml version="1.0"?>
+<!--
+  6S outrunner for a 1.6 m STOL model (Hacker A40 / Scorpion 3020 class).
+  JSBSim's brushless DC model: current = (throttle * maxvolts - rpm / Kv) / R,
+  torque = (current - noloadcurrent) / Kt.
+
+  coilresistance is the *effective* loop resistance (motor + 6S pack internal
+  resistance + ESC and wiring), which is what limits the peak current. A STOL
+  airframe is deliberately overpowered - thrust to weight just above 1 - so it
+  can climb out of the short field it just landed in.
+
+  maxvolts is a FULL 6S pack (4.2 V/cell). sitl/jsbsim_bridge.py scales the
+  throttle by (pack open-circuit voltage / 25.2 V) as the pack discharges (the
+  bridge option no-battery keeps it full). Keep cells in the bridge's aircraft
+  profile in sync with this.
+-->
+<brushless_dc_motor name="BLDC 6S 400Kv">
+  <velocityconstant> 400 </velocityconstant>
+  <coilresistance> 0.060 </coilresistance>
+  <noloadcurrent> 1.5 </noloadcurrent>
+  <maxvolts> 25.2 </maxvolts>
+</brushless_dc_motor>

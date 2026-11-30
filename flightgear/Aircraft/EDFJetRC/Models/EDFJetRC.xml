@@ -1,0 +1,76 @@
+<?xml version="1.0"?>
+<!--
+  FGAddon's full-scale MiG-15bis (10.080 m span) scaled to the 1.15 m span of
+  models/jsbsim/aircraft/wingflight_edf_jet: 1.15 / 10.080 = 0.11409.
+
+  The native-FDM stream places the model origin at the JSBSim VRP (= CG) of
+  wingflight_edf_jet. The MiG mesh shares its origin with its own JSBSim model
+  (MiG-15/MiG-15bis.xml), whose gear contacts are at
+      nose (1.057, 0, -1.459)   mains (4.297, +-1.918, -1.333)
+  so the nose wheel hangs 0.126 m lower over a 3.240 m wheelbase and the mesh
+  rests 2.227 deg nose-up. wingflight_edf_jet is a tricycle with all three
+  wheels 0.16 m below the CG, so it rests level. To put the mesh's wheels on
+  that ground:
+  - rotate the mesh 2.227 deg nose-up (2.227 - 0), and
+  - offset it so the main-wheel contact lands 0.080 m behind / 0.160 m below
+    the CG in body axes: that point, rotated back by 2.227 deg, divided by the
+    0.11409 scale and with the mesh's own main-gear position subtracted, is
+    (-3.5418, 0, -0.0411) m.
+  Offsets are applied first and scale with the mesh; the rotation pivots on the
+  origin. The derivation is tests/../scratch work reproduced in
+  docs/edf-jet-model.md.
+
+  Aligning on the GEAR rather than the nose is deliberate: it is what stops the
+  model floating above or sinking into the runway, which is the one
+  misalignment that reads as broken.
+
+  What does NOT line up: a MiG-15 is about as long as it is wide, while this
+  airframe is 1.15 m span by 1.50 m long. Scaling on span (so the wing, the
+  dominant visual cue, is right) draws a 1.15 m long fuselage instead of
+  1.50 m. The rendered nose therefore sits ~0.14 m aft and the rendered
+  tailpipe ~0.20 m forward of where JSBSim has them. It is a stand-in for
+  judging attitude and position, not a scale drawing.
+-->
+<PropertyList>
+  <model>
+    <name>jet</name>
+    <path>Aircraft/MiG-15/Models/MiG-15bis.xml</path>
+    <offsets>
+      <x-m>-3.5418</x-m>
+      <y-m>0</y-m>
+      <z-m>-0.0411</z-m>
+    </offsets>
+  </model>
+
+  <animation>
+    <type>scale</type>
+    <object-name>jet</object-name>
+    <!-- No property: the scale is the constant x/y/z-offset. Factors 0 so the
+         first frame isn't drawn at 1 + offset. -->
+    <x-factor>0</x-factor>
+    <y-factor>0</y-factor>
+    <z-factor>0</z-factor>
+    <x-offset>0.11409</x-offset>
+    <y-offset>0.11409</y-offset>
+    <z-offset>0.11409</z-offset>
+  </animation>
+
+  <animation>
+    <type>rotate</type>
+    <object-name>jet</object-name>
+    <!-- Constant nose-up pitch (right-hand rule about +y, which points right),
+         same convention as Edge540RC. -->
+    <factor>0</factor>
+    <offset-deg>2.227</offset-deg>
+    <center>
+      <x-m>0</x-m>
+      <y-m>0</y-m>
+      <z-m>0</z-m>
+    </center>
+    <axis>
+      <x>0</x>
+      <y>1</y>
+      <z>0</z>
+    </axis>
+  </animation>
+</PropertyList>

@@ -1,0 +1,109 @@
+# Wingflight CLI preset: 90 mm EDF jet with a 2D thrust-vectoring nozzle.
+#
+# For models/jsbsim/aircraft/wingflight_edf_jet. Apply it with
+#     sitl\apply_preset.py models\presets\edf_jet_tvc.txt
+# or by pasting the lines below into the Configurator's CLI. Either way the FC
+# reboots at the end, and SITL exits rather than restarting itself - launch it
+# again. sitl\launch.ps1 -Preset does the whole cycle.
+#
+# Lines starting with # are comments and are not sent.
+#
+# Nothing here is a firmware change. Wingflight already ships the whole
+# thrust-vectoring stack (src/main/flight/tv_pid.c, tv_hold.c); it is off by
+# default and this turns it on and wires it to two servos.
+
+# ---------------------------------------------------------------------------
+# The feature. FEATURE_THRUST_VECTOR enables an independent rate PID loop with
+# its own gains, filters and I-term, running right after the main loop in the
+# same task tick and targeting the same setpoint. With it off, the TV mixer
+# inputs below stay at zero and the rules are harmless no-ops.
+# ---------------------------------------------------------------------------
+feature THRUST_VECTOR
+
+# Descriptive only - the firmware does not branch on model_type. It tells the
+# Configurator to show the raw mixer-rule editor instead of a named-airframe
+# view, which it has to for rules 5 and 6 to be visible.
+set model_type = CUSTOM
+
+# ---------------------------------------------------------------------------
+# Mixer. Rules 0-4 are the stock fixed-wing layout (S1/S2 ailerons, S3
+# elevator, S4 rudder, M1 throttle) and are left alone. Rules 5 and 6 add the
+# nozzle, fed from the thrust-vector loop rather than the main one:
+#   TP = MIXER_IN_STABILIZED_TV_PITCH -> S5, the pitch vane
+#   TY = MIXER_IN_STABILIZED_TV_YAW   -> S6, the yaw vane
+# The bridge puts S5/S6 on the model's fcs/tvc-*-cmd-norm, which drive JSBSim's
+# thruster angles. Weights are +1000, the same sign as S3/S4, because the model
+# gives the nozzle the same convention as the surfaces beside it (+1 = nose
+# down, nose left).
+#
+# TR (..._TV_ROLL) is deliberately unused: one nozzle on the centreline cannot
+# make a roll moment. It is there for twin-nozzle or roll-capable vane
+# airframes.
+# ---------------------------------------------------------------------------
+mixer rule 5 set TP S5 1000 0
+mixer rule 6 set TY S6 1000 0
+
+# ---------------------------------------------------------------------------
+# Switches. BOXTHRUSTVECTOR gates the mix live in flight and resets the loop's
+# I-term when it goes off; BOXTVHOLD engages the nozzle's own quaternion
+# attitude/heading hold, independent of the main loop's ANGLE/ATTHOLD chain, so
+# the nozzle can hold attitude while the surfaces stay in plain acro.
+#
+# AUX1 (channel 5) high = thrust vectoring on, AUX2 (channel 6) high = hold.
+# Bind them to gamepad buttons with sitl\joystick_rc.py --channels 6 or higher.
+# Permanent IDs: 63 = THRUST VECTOR, 64 = THRUST VECTOR ATTITUDE HOLD.
+#
+# Slots 4 and 5 are used so the low slots stay free for whatever arm switch you
+# already have - this preset deliberately does not configure arming, which is
+# per-setup (see docs/joystick-rc.md).
+#
+# Syntax: aux <slot> <permanent id> <aux channel> <start> <end> <logic> <linked>
+# ---------------------------------------------------------------------------
+aux 4 63 0 1700 2100 0 0
+aux 5 64 1 1700 2100 0 0
+
+# ---------------------------------------------------------------------------
+# Thrust-vector PID gains. The defaults (pg/tv_pid.c) mirror the main loop's,
+# which is a sane bench starting point but not right for this airframe: the
+# nozzle is a far stronger pitch and yaw actuator than the surfaces below
+# ~16 m/s, and its authority follows THRUST, not airspeed, so the same gains
+# that feel right at full throttle are inert at idle.
+#
+# These are a starting point only - measured trims, not a tune. Expect to
+# adjust them; that is the point of having the model.
+#
+# Pitch and yaw carry the nozzle. Roll is left at zero because no mixer rule
+# uses TR, so its gains would only wind up an I-term nothing reads.
+set tv_pitch_p_gain = 35
+set tv_pitch_i_gain = 12
+set tv_pitch_d_gain = 6
+set tv_pitch_f_gain = 60
+set tv_yaw_p_gain = 45
+set tv_yaw_i_gain = 15
+set tv_yaw_d_gain = 4
+set tv_yaw_f_gain = 60
+set tv_roll_p_gain = 0
+set tv_roll_i_gain = 0
+set tv_roll_d_gain = 0
+set tv_roll_f_gain = 0
+
+# The nozzle vanes are slower than the control surfaces (0.125 s for full
+# travel against 0.083 s), so the TV loop gets lower D cutoffs than the main
+# loop - there is no point chasing gyro noise through a slower actuator.
+set tv_pitch_d_cutoff = 12
+set tv_yaw_d_cutoff = 15
+
+# I-term: the nozzle does nothing at idle, so on a glide the loop integrates
+# against an actuator that cannot answer. Shorter decay and smaller error
+# limits than the defaults keep that bounded until the throttle comes back.
+# tv_error_limit is a per-axis array, roll,pitch,yaw (default 45,45,60); roll
+# keeps its default since nothing reads the roll axis here.
+set tv_iterm_decay_time = 4
+set tv_error_limit = 45,25,30
+
+# ---------------------------------------------------------------------------
+# Airframe. Jet throws are smaller than the 3D model's, and the JSBSim model
+# already applies the real angular limits, so leave the servo scaling alone and
+# tune feel with rates.
+# ---------------------------------------------------------------------------
+save

@@ -1,0 +1,1069 @@
+<?xml version="1.0"?>
+<!--
+  Generic 90 mm EDF sport jet with a 2D (pitch/yaw) thrust-vectoring nozzle,
+  6S electric, for Wingflight SITL via sitl/jsbsim_bridge.py.
+
+  Not a model of any specific kit - a physically consistent baseline built from
+  typical geometry, meant to be tuned. All tunables are in this file and the
+  two Engines/ files; the rationale and the measured numbers are in
+  docs/edf-jet-model.md.
+
+  Frames: structural X aft, Y right, Z up, origin at the nose tip.
+  The moment tables are written about the CG, so AERORP == CG.
+
+  Written as a sibling of wingflight_3d_2m, and deliberately different from it
+  in one structural way: THERE IS NO PROP WASH. An EDF exhausts through the
+  nozzle and never blows over a control surface, so every surface here sees
+  plain aero/qbar-psf. Near zero airspeed the elevator, ailerons and rudder do
+  nothing at all, and the vectored nozzle is the only control the aircraft has.
+  That is the point of the model: it makes Wingflight's independent thrust
+  vector PID loop (FEATURE_THRUST_VECTOR) the thing under test, rather than a
+  refinement on top of surfaces that already work.
+
+  Thrust vectoring: the two TVC channels below drive JSBSim's thruster angles
+  (propulsion/engine/pitch-angle-rad and yaw-angle-rad), which rotate the real
+  thrust vector - the cosine loss and the moment about the CG both fall out of
+  the rigid-body maths instead of being modelled as extra coefficients.
+
+  Sign conventions, matched to the aerodynamic surfaces so the FC mixer can use
+  the same weights for S3/S5 and S4/S6:
+    fcs/tvc-pitch-cmd-norm +1 -> nozzle deflects, nose DOWN (like elevator +1)
+    fcs/tvc-yaw-cmd-norm   +1 -> nozzle deflects, nose LEFT (like rudder +1)
+-->
+<fdm_config name="Wingflight EDF Jet" version="2.0" release="ALPHA"
+    xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+    xsi:noNamespaceSchemaLocation="http://jsbsim.sourceforge.net/JSBSim.xsd">
+
+  <fileheader>
+    <author> Wingflight </author>
+    <filecreationdate> 2026-09-18 </filecreationdate>
+    <version> 0.1 </version>
+    <description> Generic 90 mm EDF sport jet, 6S, 3.2 kg, 2D thrust vectoring </description>
+  </fileheader>
+
+  <metrics>
+    <wingarea unit="M2"> 0.33 </wingarea>
+    <wingspan unit="M"> 1.15 </wingspan>
+    <chord unit="M"> 0.30 </chord>
+    <htailarea unit="M2"> 0.070 </htailarea>
+    <htailarm unit="M"> 0.62 </htailarm>
+    <vtailarea unit="M2"> 0.048 </vtailarea>
+    <vtailarm unit="M"> 0.62 </vtailarm>
+    <location name="AERORP" unit="M">
+      <x> 0.75 </x> <y> 0 </y> <z> 0 </z>
+    </location>
+    <location name="EYEPOINT" unit="M">
+      <x> 0.40 </x> <y> 0 </y> <z> 0.08 </z>
+    </location>
+    <location name="VRP" unit="M">
+      <x> 0.75 </x> <y> 0 </y> <z> 0 </z>
+    </location>
+  </metrics>
+
+  <mass_balance>
+    <!-- A jet carries its mass in a long fuselage, not along the span: the
+         roll radius of gyration is about 0.22 of the semi-span (against 0.26
+         for the 3D model) while the pitch one is about 0.37 of the half
+         length. Ixx 0.07 is small enough that ground contacts have to be soft
+         - see ground_reactions. -->
+    <ixx unit="KG*M2"> 0.070 </ixx>
+    <iyy unit="KG*M2"> 0.250 </iyy>
+    <izz unit="KG*M2"> 0.300 </izz>
+    <ixz unit="KG*M2"> 0 </ixz>
+    <emptywt unit="KG"> 3.2 </emptywt>
+    <location name="CG" unit="M">
+      <x> 0.75 </x> <y> 0 </y> <z> 0 </z>
+    </location>
+  </mass_balance>
+
+  <ground_reactions>
+    <!-- Tricycle, fixed. The CG sits 0.08 m ahead of the mains, so the nose
+         wheel carries about 16 % of 31.4 N. Springs are sized for roughly 1 cm
+         static compression. Structure contacts are softer than the 3D model's
+         (800 N/m and 12 Ns/m against its 1500/25): with only 0.07 kg m2 of
+         roll inertia the same stiffness on a 0.58 m lever integrates to NaN on
+         a wingtip strike. Stability needs damping * lever^2 / inertia * dt
+         well below 1, and 12 * 0.33 / 0.07 keeps the margin the 3D model runs
+         at. -->
+    <contact type="BOGEY" name="NOSE_GEAR">
+      <location unit="M"> <x> 0.32 </x> <y> 0 </y> <z> -0.16 </z> </location>
+      <static_friction> 0.8 </static_friction>
+      <dynamic_friction> 0.5 </dynamic_friction>
+      <rolling_friction> 0.04 </rolling_friction>
+      <spring_coeff unit="N/M"> 500 </spring_coeff>
+      <damping_coeff unit="N/M/SEC"> 30 </damping_coeff>
+      <!-- Steered with the rudder (fcs/steer-cmd-norm in the Yaw channel). -->
+      <max_steer unit="DEG"> 25 </max_steer>
+      <brake_group> NONE </brake_group>
+      <retractable> 0 </retractable>
+    </contact>
+    <contact type="BOGEY" name="LEFT_MAIN">
+      <location unit="M"> <x> 0.83 </x> <y> -0.22 </y> <z> -0.16 </z> </location>
+      <static_friction> 0.8 </static_friction>
+      <dynamic_friction> 0.5 </dynamic_friction>
+      <rolling_friction> 0.04 </rolling_friction>
+      <spring_coeff unit="N/M"> 1330 </spring_coeff>
+      <damping_coeff unit="N/M/SEC"> 70 </damping_coeff>
+      <max_steer unit="DEG"> 0 </max_steer>
+      <brake_group> NONE </brake_group>
+      <retractable> 0 </retractable>
+    </contact>
+    <contact type="BOGEY" name="RIGHT_MAIN">
+      <location unit="M"> <x> 0.83 </x> <y> 0.22 </y> <z> -0.16 </z> </location>
+      <static_friction> 0.8 </static_friction>
+      <dynamic_friction> 0.5 </dynamic_friction>
+      <rolling_friction> 0.04 </rolling_friction>
+      <spring_coeff unit="N/M"> 1330 </spring_coeff>
+      <damping_coeff unit="N/M/SEC"> 70 </damping_coeff>
+      <max_steer unit="DEG"> 0 </max_steer>
+      <brake_group> NONE </brake_group>
+      <retractable> 0 </retractable>
+    </contact>
+    <!-- Tail scrape: 0.10 m above the ground and 0.62 m behind the mains, so
+         over-rotating past about 9 deg on the take-off run drags the tailpipe. -->
+    <contact type="STRUCTURE" name="TAIL_BOTTOM">
+      <location unit="M"> <x> 1.45 </x> <y> 0 </y> <z> -0.06 </z> </location>
+      <static_friction> 0.5 </static_friction>
+      <dynamic_friction> 0.4 </dynamic_friction>
+      <spring_coeff unit="N/M"> 800 </spring_coeff>
+      <damping_coeff unit="N/M/SEC"> 12 </damping_coeff>
+    </contact>
+    <contact type="STRUCTURE" name="LEFT_WINGTIP">
+      <location unit="M"> <x> 0.80 </x> <y> -0.575 </y> <z> 0 </z> </location>
+      <static_friction> 0.5 </static_friction>
+      <dynamic_friction> 0.4 </dynamic_friction>
+      <spring_coeff unit="N/M"> 800 </spring_coeff>
+      <damping_coeff unit="N/M/SEC"> 12 </damping_coeff>
+    </contact>
+    <contact type="STRUCTURE" name="RIGHT_WINGTIP">
+      <location unit="M"> <x> 0.80 </x> <y> 0.575 </y> <z> 0 </z> </location>
+      <static_friction> 0.5 </static_friction>
+      <dynamic_friction> 0.4 </dynamic_friction>
+      <spring_coeff unit="N/M"> 800 </spring_coeff>
+      <damping_coeff unit="N/M/SEC"> 12 </damping_coeff>
+    </contact>
+    <contact type="STRUCTURE" name="NOSE">
+      <location unit="M"> <x> 0 </x> <y> 0 </y> <z> -0.04 </z> </location>
+      <static_friction> 0.5 </static_friction>
+      <dynamic_friction> 0.4 </dynamic_friction>
+      <spring_coeff unit="N/M"> 800 </spring_coeff>
+      <damping_coeff unit="N/M/SEC"> 12 </damping_coeff>
+    </contact>
+    <contact type="STRUCTURE" name="FIN_TOP">
+      <location unit="M"> <x> 1.38 </x> <y> 0 </y> <z> 0.28 </z> </location>
+      <static_friction> 0.5 </static_friction>
+      <dynamic_friction> 0.4 </dynamic_friction>
+      <spring_coeff unit="N/M"> 800 </spring_coeff>
+      <damping_coeff unit="N/M/SEC"> 12 </damping_coeff>
+    </contact>
+  </ground_reactions>
+
+  <propulsion>
+    <!-- Nozzle exit at the tail, 0.73 m behind the CG and on the thrust line
+         (z = CG), so thrust alone makes no pitch couple and the whole
+         vectoring moment comes from that 0.73 m arm. -->
+    <engine file="bldc_6s_1500kv">
+      <feed> 0 </feed>
+      <thruster file="edf_90mm_12blade">
+        <location unit="M"> <x> 1.48 </x> <y> 0 </y> <z> 0 </z> </location>
+        <orient unit="DEG"> <roll> 0 </roll> <pitch> 0 </pitch> <yaw> 0 </yaw> </orient>
+        <sense> 1 </sense>
+        <p_factor> 0 </p_factor>
+      </thruster>
+    </engine>
+  </propulsion>
+
+  <flight_control name="FCS: EDF Jet">
+    <!-- The bridge writes these two from the FC's S5/S6 outputs. They have to
+         be declared before anything reads them, or run_ic() throws. -->
+    <property value="0"> fcs/tvc-pitch-cmd-norm </property>
+    <property value="0"> fcs/tvc-yaw-cmd-norm </property>
+
+    <!-- ===== ESC current window =====
+         JSBSim's brushless_dc_motor passes whatever current the voltage
+         difference asks for, in both directions:
+             I = (throttle * maxvolts - rpm / Kv) / R
+         An RC ESC does neither. Without the two bounds below this fan spools
+         from idle to full in 0.17 s on 650 A and brakes back down in 0.06 s on
+         -560 A of regeneration - a fan with no lag at all, which would hide
+         exactly the behaviour this airframe exists to test.
+
+         Upper bound - the ESC current limit, about 110 A on a 6S 90 mm setup.
+         I <= Imax rearranges to throttle <= (Imax * R + rpm / Kv) / maxvolts,
+         with Imax * R = 110 * 0.035 = 3.85. At full rpm that bound is 1.03, so
+         it only ever clips the transient, never steady-state thrust. This, not
+         the rotor inertia, is what sets spool-up time.
+
+         Lower bound - no regenerative braking. Typical RC ESCs do not pull
+         current back out of the fan, so I >= 0, i.e.
+         throttle >= rpm / (Kv * maxvolts) = rpm / 37800. Chopping the throttle
+         then leaves the fan coasting down against its own aerodynamic drag,
+         which is why an EDF keeps pushing for a second after the stick moves.
+         The two bounds are always 0.153 apart, so they cannot cross.
+
+         Keep the constants in step with Engines/bldc_6s_1500kv.xml. Raising
+         Imax gives a punchier fan; rotor ixx in
+         Engines/edf_90mm_12blade.xml sets how heavy it feels both ways. -->
+    <channel name="Throttle">
+      <fcs_function name="fcs/throttle-esc-limited">
+        <function>
+          <min>
+            <max>
+              <property> fcs/throttle-cmd-norm </property>
+              <quotient>
+                <property> propulsion/engine/propeller-rpm </property>
+                <value> 37800 </value>
+              </quotient>
+            </max>
+            <quotient>
+              <sum>
+                <value> 3.85 </value>
+                <quotient>
+                  <property> propulsion/engine/propeller-rpm </property>
+                  <value> 1500 </value>
+                </quotient>
+              </sum>
+              <value> 25.2 </value>
+            </quotient>
+          </min>
+        </function>
+        <clipto> <min> 0 </min> <max> 1 </max> </clipto>
+        <output> fcs/throttle-pos-norm </output>
+      </fcs_function>
+    </channel>
+
+    <!-- Servos: ~0.1 s / 60 deg, so full travel (norm span 2) in ~0.17 s ->
+         rate limit 12 norm/s, as on the 3D model. Throws are jet-sized, not 3D
+         rates: full stick is full throw and expo belongs in the FC or radio. -->
+    <channel name="Pitch">
+      <summer name="fcs/pitch-trim-sum">
+        <input> fcs/elevator-cmd-norm </input>
+        <input> fcs/pitch-trim-cmd-norm </input>
+        <clipto> <min> -1 </min> <max> 1 </max> </clipto>
+      </summer>
+      <actuator name="fcs/elevator-servo">
+        <input> fcs/pitch-trim-sum </input>
+        <rate_limit> 12 </rate_limit>
+      </actuator>
+      <aerosurface_scale name="fcs/elevator-control">
+        <input> fcs/elevator-servo </input>
+        <range> <min> -0.489 </min> <max> 0.489 </max> </range>
+        <output> fcs/elevator-pos-rad </output>
+      </aerosurface_scale>
+      <!-- *-pos-norm feed the FlightGear native-FDM stream (surface animations). -->
+      <pure_gain name="fcs/elevator-norm">
+        <input> fcs/elevator-servo </input>
+        <gain> 1 </gain>
+        <output> fcs/elevator-pos-norm </output>
+      </pure_gain>
+    </channel>
+
+    <channel name="Roll">
+      <summer name="fcs/roll-trim-sum">
+        <input> fcs/aileron-cmd-norm </input>
+        <input> fcs/roll-trim-cmd-norm </input>
+        <clipto> <min> -1 </min> <max> 1 </max> </clipto>
+      </summer>
+      <actuator name="fcs/aileron-servo">
+        <input> fcs/roll-trim-sum </input>
+        <rate_limit> 12 </rate_limit>
+      </actuator>
+      <aerosurface_scale name="fcs/left-aileron-control">
+        <input> fcs/aileron-servo </input>
+        <range> <min> -0.349 </min> <max> 0.349 </max> </range>
+        <output> fcs/left-aileron-pos-rad </output>
+      </aerosurface_scale>
+      <aerosurface_scale name="fcs/right-aileron-control">
+        <input> fcs/aileron-servo </input>
+        <range> <min> 0.349 </min> <max> -0.349 </max> </range>
+        <output> fcs/right-aileron-pos-rad </output>
+      </aerosurface_scale>
+      <pure_gain name="fcs/left-aileron-norm">
+        <input> fcs/aileron-servo </input>
+        <gain> 1 </gain>
+        <output> fcs/left-aileron-pos-norm </output>
+      </pure_gain>
+      <!-- Same sign as the left one: FlightGear models (FGJSBsim convention)
+           expect right-aileron-pos-norm = +roll command and mirror it in the
+           animation. -->
+      <pure_gain name="fcs/right-aileron-norm">
+        <input> fcs/aileron-servo </input>
+        <gain> 1 </gain>
+        <output> fcs/right-aileron-pos-norm </output>
+      </pure_gain>
+    </channel>
+
+    <channel name="Yaw">
+      <summer name="fcs/yaw-trim-sum">
+        <input> fcs/rudder-cmd-norm </input>
+        <input> fcs/yaw-trim-cmd-norm </input>
+        <clipto> <min> -1 </min> <max> 1 </max> </clipto>
+      </summer>
+      <actuator name="fcs/rudder-servo">
+        <input> fcs/yaw-trim-sum </input>
+        <rate_limit> 12 </rate_limit>
+      </actuator>
+      <aerosurface_scale name="fcs/rudder-control">
+        <input> fcs/rudder-servo </input>
+        <range> <min> -0.436 </min> <max> 0.436 </max> </range>
+        <output> fcs/rudder-pos-rad </output>
+      </aerosurface_scale>
+      <!-- Negated: JSBSim's rudder + is nose left, FlightGear's
+           rudder-pos-norm + is trailing edge right (FGJSBsim negates it too). -->
+      <pure_gain name="fcs/rudder-norm">
+        <input> fcs/rudder-servo </input>
+        <gain> -1 </gain>
+        <output> fcs/rudder-pos-norm </output>
+      </pure_gain>
+      <!-- Nose wheel linked to the rudder. Negated where the 3D model's tail
+           wheel is not: a steered wheel ahead of the CG yaws the aircraft the
+           opposite way from one behind it, so -1 is what makes rudder +1 turn
+           the nose left both in the air and on the ground. -->
+      <pure_gain name="fcs/nosewheel-steer">
+        <input> fcs/rudder-servo </input>
+        <gain> -1 </gain>
+        <output> fcs/steer-cmd-norm </output>
+      </pure_gain>
+    </channel>
+
+    <!-- ===== Thrust vectoring =====
+         Driven by Wingflight's independent thrust-vector PID loop
+         (FEATURE_THRUST_VECTOR) through mixer outputs S5/S6, which the bridge
+         puts on fcs/tvc-*-cmd-norm. The aerosurface_scale writes JSBSim's
+         thruster angles directly, so the force really rotates.
+
+         +-15 deg is a typical RC vectoring-nozzle throw. At full thrust that
+         is 41.3 N * sin(15 deg) * 0.73 m = 7.8 Nm, which against Iyy 0.25 is
+         about 1800 deg/s2 - far more pitch authority than the elevator has
+         below ~25 m/s, and less above it. That crossover is the whole reason
+         the nozzle gets its own PID loop.
+
+         The vane servos are slower than the surface servos (8 norm/s): a
+         nozzle ring is a heavier thing to move than an elevator horn. -->
+    <channel name="ThrustVectorPitch">
+      <actuator name="fcs/tvc-pitch-servo">
+        <input> fcs/tvc-pitch-cmd-norm </input>
+        <rate_limit> 8 </rate_limit>
+        <clipto> <min> -1 </min> <max> 1 </max> </clipto>
+      </actuator>
+      <aerosurface_scale name="fcs/tvc-pitch-control">
+        <input> fcs/tvc-pitch-servo </input>
+        <range> <min> -0.262 </min> <max> 0.262 </max> </range>
+        <output> propulsion/engine/pitch-angle-rad </output>
+      </aerosurface_scale>
+    </channel>
+
+    <channel name="ThrustVectorYaw">
+      <actuator name="fcs/tvc-yaw-servo">
+        <input> fcs/tvc-yaw-cmd-norm </input>
+        <rate_limit> 8 </rate_limit>
+        <clipto> <min> -1 </min> <max> 1 </max> </clipto>
+      </actuator>
+      <aerosurface_scale name="fcs/tvc-yaw-control">
+        <input> fcs/tvc-yaw-servo </input>
+        <range> <min> -0.262 </min> <max> 0.262 </max> </range>
+        <output> propulsion/engine/yaw-angle-rad </output>
+      </aerosurface_scale>
+    </channel>
+  </flight_control>
+
+  <aerodynamics>
+
+    <!-- ===== Helper functions =====
+         No prop-wash machinery here, unlike the 3D model: an EDF blows nothing
+         over the airframe, so every surface and every damping term uses the
+         free stream. -->
+
+    <function name="aero/function/cos2-beta">
+      <product>
+        <cos> <property> aero/beta-rad </property> </cos>
+        <cos> <property> aero/beta-rad </property> </cos>
+      </product>
+    </function>
+
+    <function name="aero/function/sin2-beta">
+      <product>
+        <sin> <property> aero/beta-rad </property> </sin>
+        <sin> <property> aero/beta-rad </property> </sin>
+      </product>
+    </function>
+
+    <!-- Stall band: 1 where the wing normal-force slope is negative (just past
+         the 13 deg stall), fading out through the spin range. Drives
+         autorotation and wing drop. Narrower and weaker than the 3D model's:
+         a low-aspect-ratio jet wing autorotates far less willingly. -->
+    <function name="aero/function/stall-band">
+      <table>
+        <independentVar lookup="row"> aero/alpha-deg </independentVar>
+        <tableData>
+          -180  0.0
+           -50  0.0
+           -40  0.4
+           -30  0.7
+           -22  1.0
+           -15  1.0
+           -13  0.5
+           -11  0.0
+            11  0.0
+            13  0.5
+            15  1.0
+            22  1.0
+            30  0.7
+            40  0.4
+            50  0.0
+           180  0.0
+        </tableData>
+      </table>
+    </function>
+
+    <!-- Non-dimensional roll rate p b / 2V, clamped (V -> 0 in slow flight). -->
+    <function name="aero/function/p-hat">
+      <max>
+        <min>
+          <product>
+            <property> velocities/p-aero-rad_sec </property>
+            <property> aero/bi2vel </property>
+          </product>
+          <value> 1 </value>
+        </min>
+        <value> -1 </value>
+      </max>
+    </function>
+
+    <!-- Surface effectiveness vs the local flow angle. With no slipstream the
+         local angle is simply alpha (elevator, ailerons) or beta (rudder), so
+         these tables are the plain aero angles rather than the 3D model's
+         wash-weighted ones. Past ~15 deg the surface is in separated flow and
+         loses authority, down to 20 % broadside. -->
+    <function name="aero/function/surface-effectiveness-alpha">
+      <table>
+        <independentVar lookup="row"> aero/alpha-deg </independentVar>
+        <tableData>
+          -180  1.00
+          -165  0.70
+          -150  0.45
+          -130  0.30
+           -90  0.20
+           -50  0.30
+           -35  0.45
+           -25  0.70
+           -15  1.00
+            15  1.00
+            25  0.70
+            35  0.45
+            50  0.30
+            90  0.20
+           130  0.30
+           150  0.45
+           165  0.70
+           180  1.00
+        </tableData>
+      </table>
+    </function>
+    <function name="aero/function/surface-effectiveness-beta">
+      <table>
+        <independentVar lookup="row"> aero/beta-deg </independentVar>
+        <tableData>
+          -90  0.20
+          -50  0.30
+          -35  0.45
+          -25  0.70
+          -15  1.00
+           15  1.00
+           25  0.70
+           35  0.45
+           50  0.30
+           90  0.20
+        </tableData>
+      </table>
+    </function>
+
+    <!-- ===== DRAG ===== -->
+    <axis name="DRAG">
+      <function name="aero/coefficient/CD_alpha">
+        <description> Drag vs alpha, 360 deg: CD0 0.045 (inlet and fuselage
+          wetted area), k 0.0995 (AR 4.0, e 0.80), flat plate CD90 1.42 </description>
+        <product>
+          <property> aero/qbar-psf </property>
+          <property> metrics/Sw-sqft </property>
+          <property> aero/function/cos2-beta </property>
+          <table>
+            <independentVar lookup="row"> aero/alpha-deg </independentVar>
+            <tableData>
+              -180  0.067
+              -175  0.081
+              -170  0.125
+              -165  0.174
+              -160  0.245
+              -150  0.444
+              -135  0.808
+              -120  1.155
+              -105  1.387
+               -90  1.445
+               -75  1.351
+               -60  1.095
+               -50  0.867
+               -40  0.623
+               -30  0.395
+               -25  0.295
+               -20  0.209
+               -16  0.151
+               -13  0.129
+               -10  0.098
+                -5  0.058
+                 0  0.045
+                 5  0.058
+                10  0.098
+                13  0.129
+                16  0.151
+                20  0.209
+                25  0.295
+                30  0.395
+                40  0.623
+                50  0.867
+                60  1.095
+                75  1.351
+                90  1.445
+               105  1.387
+               120  1.155
+               135  0.808
+               150  0.444
+               160  0.245
+               165  0.174
+               170  0.125
+               175  0.081
+               180  0.067
+            </tableData>
+          </table>
+        </product>
+      </function>
+
+      <function name="aero/coefficient/CD_beta">
+        <description> Fuselage and fin side area drag in sideslip </description>
+        <product>
+          <property> aero/qbar-psf </property>
+          <property> metrics/Sw-sqft </property>
+          <property> aero/function/sin2-beta </property>
+          <value> 0.75 </value>
+        </product>
+      </function>
+
+      <function name="aero/coefficient/CD_controls">
+        <description> Drag due to control deflection </description>
+        <product>
+          <property> aero/qbar-psf </property>
+          <property> metrics/Sw-sqft </property>
+          <sum>
+            <product> <value> 0.14 </value> <abs> <property> fcs/elevator-pos-rad </property> </abs> </product>
+            <product> <value> 0.08 </value> <abs> <property> fcs/rudder-pos-rad </property> </abs> </product>
+            <product> <value> 0.05 </value> <abs> <property> fcs/left-aileron-pos-rad </property> </abs> </product>
+          </sum>
+        </product>
+      </function>
+    </axis>
+
+    <!-- ===== SIDE ===== -->
+    <axis name="SIDE">
+      <function name="aero/coefficient/CY_beta">
+        <description> Side force vs beta: a jet fuselage is deep and slab-sided,
+          so knife-edge lift is if anything better than the 3D model's </description>
+        <product>
+          <property> aero/qbar-psf </property>
+          <property> metrics/Sw-sqft </property>
+          <table>
+            <independentVar lookup="row"> aero/beta-deg </independentVar>
+            <tableData>
+              -90   0.00
+              -75   0.15
+              -60   0.26
+              -45   0.30
+              -30   0.28
+              -20   0.24
+              -10   0.13
+               -5   0.07
+                0   0.00
+                5  -0.07
+               10  -0.13
+               20  -0.24
+               30  -0.28
+               45  -0.30
+               60  -0.26
+               75  -0.15
+               90   0.00
+            </tableData>
+          </table>
+        </product>
+      </function>
+
+      <function name="aero/coefficient/CY_rudder">
+        <description> Side force due to rudder </description>
+        <product>
+          <property> aero/function/surface-effectiveness-beta </property>
+          <property> aero/qbar-psf </property>
+          <property> metrics/Sw-sqft </property>
+          <table>
+            <independentVar lookup="row"> fcs/rudder-pos-rad </independentVar>
+            <tableData>
+              -0.436  -0.105
+              -0.300  -0.078
+              -0.150  -0.041
+               0.000   0.000
+               0.150   0.041
+               0.300   0.078
+               0.436   0.105
+            </tableData>
+          </table>
+        </product>
+      </function>
+    </axis>
+
+    <!-- ===== LIFT ===== -->
+    <axis name="LIFT">
+      <function name="aero/coefficient/CL_alpha">
+        <description> Lift vs alpha, 360 deg: CLa 4.2/rad, CLmax 0.92 at 13 deg
+          with a sharper low-AR break than the 3D model, flat plate beyond </description>
+        <product>
+          <property> aero/qbar-psf </property>
+          <property> metrics/Sw-sqft </property>
+          <property> aero/function/cos2-beta </property>
+          <table>
+            <independentVar lookup="row"> aero/alpha-deg </independentVar>
+            <tableData>
+              -180   0.000
+              -175   0.337
+              -170   0.674
+              -165   0.761
+              -160   0.644
+              -150   0.558
+              -135   0.634
+              -120   0.558
+              -105   0.322
+               -90   0.000
+               -75  -0.350
+               -60  -0.606
+               -50  -0.689
+               -40  -0.689
+               -30  -0.606
+               -25  -0.700
+               -20  -0.700
+               -16  -0.780
+               -13  -0.920
+               -10  -0.733
+                -5  -0.366
+                 0   0.000
+                 5   0.366
+                10   0.733
+                13   0.920
+                16   0.780
+                20   0.700
+                25   0.700
+                30   0.606
+                40   0.689
+                50   0.689
+                60   0.606
+                75   0.350
+                90   0.000
+               105  -0.322
+               120  -0.558
+               135  -0.634
+               150  -0.558
+               160  -0.644
+               165  -0.761
+               170  -0.674
+               175  -0.337
+               180   0.000
+            </tableData>
+          </table>
+        </product>
+      </function>
+
+      <function name="aero/coefficient/CL_elevator">
+        <description> Tail lift due to elevator </description>
+        <product>
+          <property> aero/function/surface-effectiveness-alpha </property>
+          <property> aero/qbar-psf </property>
+          <property> metrics/Sw-sqft </property>
+          <table>
+            <independentVar lookup="row"> fcs/elevator-pos-rad </independentVar>
+            <tableData>
+              -0.489  -0.240
+              -0.349  -0.180
+              -0.175  -0.093
+               0.000   0.000
+               0.175   0.093
+               0.349   0.180
+               0.489   0.240
+            </tableData>
+          </table>
+        </product>
+      </function>
+    </axis>
+
+    <!-- ===== ROLL ===== -->
+    <axis name="ROLL">
+      <function name="aero/coefficient/Cl_beta">
+        <description> Dihedral effect: mid wing with a fin well above the CG </description>
+        <product>
+          <property> aero/qbar-psf </property>
+          <property> metrics/Sw-sqft </property>
+          <property> metrics/bw-ft </property>
+          <table>
+            <independentVar lookup="row"> aero/beta-deg </independentVar>
+            <tableData>
+              -90   0.008
+              -30   0.014
+                0   0.000
+               30  -0.014
+               90  -0.008
+            </tableData>
+          </table>
+        </product>
+      </function>
+
+      <function name="aero/coefficient/Cl_p">
+        <description> Roll damping, Clp -0.40 in attached flow
+          (0.25 rho V S b^2 Clp p). Strip theory: Clp follows the wing normal
+          force slope, so it drops just past the stall, where the separate
+          Cl_autorotation term takes over. </description>
+        <product>
+          <value> -0.100 </value>
+          <property> atmosphere/rho-slugs_ft3 </property>
+          <property> velocities/vt-fps </property>
+          <property> metrics/Sw-sqft </property>
+          <property> metrics/bw-ft </property>
+          <property> metrics/bw-ft </property>
+          <property> velocities/p-aero-rad_sec </property>
+          <table>
+            <independentVar lookup="row"> aero/alpha-deg </independentVar>
+            <tableData>
+              -180  0.67
+              -120  0.45
+               -50  0.45
+               -40  0.35
+               -30  0.28
+               -22  0.25
+               -15  0.25
+               -13  0.60
+               -11  1.00
+                11  1.00
+                13  0.60
+                15  0.25
+                22  0.25
+                30  0.28
+                40  0.35
+                50  0.45
+               120  0.45
+               180  0.67
+            </tableData>
+          </table>
+        </product>
+      </function>
+
+      <function name="aero/coefficient/Cl_autorotation">
+        <description> Autorotation past the stall. Same form as the 3D model but
+          at 0.15 rather than 0.25: a low-AR jet wing will depart and spin, but
+          it does not snap the way a 3D wing does. </description>
+        <product>
+          <property> aero/qbar-psf </property>
+          <property> metrics/Sw-sqft </property>
+          <property> metrics/bw-ft </property>
+          <value> 0.15 </value>
+          <property> aero/function/stall-band </property>
+          <property> aero/function/p-hat </property>
+          <quotient>
+            <value> 1 </value>
+            <sum>
+              <value> 1 </value>
+              <pow>
+                <quotient>
+                  <property> aero/function/p-hat </property>
+                  <value> 0.3 </value>
+                </quotient>
+                <value> 2 </value>
+              </pow>
+            </sum>
+          </quotient>
+        </product>
+      </function>
+
+      <function name="aero/coefficient/Cl_stall_asymmetry">
+        <description> Wing drop at the stall: a small built-in rigging asymmetry
+          rolls left once the autorotation band is reached </description>
+        <product>
+          <property> aero/qbar-psf </property>
+          <property> metrics/Sw-sqft </property>
+          <property> metrics/bw-ft </property>
+          <property> aero/function/stall-band </property>
+          <value> -0.003 </value>
+        </product>
+      </function>
+
+      <function name="aero/coefficient/Cl_r">
+        <description> Roll due to yaw rate, Clr ~ CN/4 </description>
+        <product>
+          <value> 0.25 </value>
+          <table>
+            <independentVar lookup="row"> aero/alpha-deg </independentVar>
+            <tableData>
+              -180  0.00
+               -90  0.00
+               -60 -0.11
+               -45 -0.18
+               -13 -0.230
+               -10 -0.183
+                -5 -0.092
+                 0  0.000
+                 5  0.092
+                10  0.183
+                13  0.230
+                45  0.18
+                60  0.11
+                90  0.00
+               180  0.00
+            </tableData>
+          </table>
+          <property> atmosphere/rho-slugs_ft3 </property>
+          <property> velocities/vt-fps </property>
+          <property> metrics/Sw-sqft </property>
+          <property> metrics/bw-ft </property>
+          <property> metrics/bw-ft </property>
+          <property> velocities/r-aero-rad_sec </property>
+        </product>
+      </function>
+
+      <function name="aero/coefficient/Cl_aileron">
+        <description> Roll due to aileron, about 0.28/rad saturating </description>
+        <product>
+          <property> aero/function/surface-effectiveness-alpha </property>
+          <property> aero/qbar-psf </property>
+          <property> metrics/Sw-sqft </property>
+          <property> metrics/bw-ft </property>
+          <table>
+            <independentVar lookup="row"> fcs/left-aileron-pos-rad </independentVar>
+            <tableData>
+              -0.349  -0.098
+              -0.262  -0.077
+              -0.131  -0.038
+               0.000   0.000
+               0.131   0.038
+               0.262   0.077
+               0.349   0.098
+            </tableData>
+          </table>
+        </product>
+      </function>
+
+      <function name="aero/coefficient/Cl_fan_stator">
+        <description> Outlet stator recovery. JSBSim applies the fan's full
+          reaction torque to the airframe (-0.56 Nm at full throttle, which
+          alone is -460 deg/s2 against Ixx 0.07) because its propeller model
+          has no stator. A ducted fan has one right behind the rotor, and it
+          straightens the swirl and puts most of that torque back into the
+          duct. This cancels 80 % of it, leaving about 0.11 Nm - a noticeable
+          left roll when the throttle is slammed open, which is what these
+          aircraft actually do. Raise towards 1.0 for a cleaner-behaved fan.
+
+          The value is a torque in lbs-ft, not a coefficient: it is already
+          dimensional, so unlike its neighbours it gets no qbar * S * b. </description>
+        <product>
+          <value> -0.80 </value>
+          <property> propulsion/engine/propeller-torque-ftlb </property>
+        </product>
+      </function>
+
+      <function name="aero/coefficient/Cl_rudder">
+        <description> Roll due to rudder (fin above CG) </description>
+        <product>
+          <property> aero/function/surface-effectiveness-beta </property>
+          <property> aero/qbar-psf </property>
+          <property> metrics/Sw-sqft </property>
+          <property> metrics/bw-ft </property>
+          <property> fcs/rudder-pos-rad </property>
+          <value> 0.010 </value>
+        </product>
+      </function>
+    </axis>
+
+    <!-- ===== PITCH ===== -->
+    <axis name="PITCH">
+      <function name="aero/coefficient/Cm_alpha">
+        <description> Pitch moment vs alpha about the CG: 7 % static margin
+          (Cma -0.29/rad), tail restoring post-stall, unstable tail-first </description>
+        <product>
+          <property> aero/qbar-psf </property>
+          <property> metrics/Sw-sqft </property>
+          <property> metrics/cbarw-ft </property>
+          <property> aero/function/cos2-beta </property>
+          <table>
+            <independentVar lookup="row"> aero/alpha-deg </independentVar>
+            <tableData>
+              -180   0.000
+              -165   0.110
+              -150   0.270
+              -120   0.410
+               -90   0.480
+               -60   0.410
+               -45   0.330
+               -30   0.225
+               -20   0.150
+               -15   0.082
+               -10   0.051
+                -5   0.026
+                 0   0.000
+                 5  -0.026
+                10  -0.051
+                15  -0.082
+                20  -0.150
+                30  -0.225
+                45  -0.330
+                60  -0.410
+                90  -0.480
+               120  -0.410
+               150  -0.270
+               165  -0.110
+               180   0.000
+            </tableData>
+          </table>
+        </product>
+      </function>
+
+      <function name="aero/coefficient/Cm_elevator">
+        <description> Pitch due to elevator, about -1.0/rad saturating </description>
+        <product>
+          <property> aero/function/surface-effectiveness-alpha </property>
+          <property> aero/qbar-psf </property>
+          <property> metrics/Sw-sqft </property>
+          <property> metrics/cbarw-ft </property>
+          <table>
+            <independentVar lookup="row"> fcs/elevator-pos-rad </independentVar>
+            <tableData>
+              -0.489   0.500
+              -0.349   0.375
+              -0.175   0.192
+               0.000   0.000
+               0.175  -0.192
+               0.349  -0.375
+               0.489  -0.500
+            </tableData>
+          </table>
+        </product>
+      </function>
+
+      <function name="aero/coefficient/Cm_q">
+        <description> Pitch damping, Cmq -7.0 (0.25 rho V S c^2 Cmq q) </description>
+        <product>
+          <value> -1.750 </value>
+          <property> atmosphere/rho-slugs_ft3 </property>
+          <property> velocities/vt-fps </property>
+          <property> metrics/Sw-sqft </property>
+          <property> metrics/cbarw-ft </property>
+          <property> metrics/cbarw-ft </property>
+          <property> velocities/q-aero-rad_sec </property>
+        </product>
+      </function>
+    </axis>
+
+    <!-- ===== YAW ===== -->
+    <axis name="YAW">
+      <function name="aero/coefficient/Cn_beta">
+        <description> Weathercock stability, Cnb 0.105/rad </description>
+        <product>
+          <property> aero/qbar-psf </property>
+          <property> metrics/Sw-sqft </property>
+          <property> metrics/bw-ft </property>
+          <table>
+            <independentVar lookup="row"> aero/beta-deg </independentVar>
+            <tableData>
+              -90  -0.016
+              -60  -0.036
+              -45  -0.044
+              -30  -0.042
+              -20  -0.034
+              -10  -0.018
+                0   0.000
+               10   0.018
+               20   0.034
+               30   0.042
+               45   0.044
+               60   0.036
+               90   0.016
+            </tableData>
+          </table>
+        </product>
+      </function>
+
+      <function name="aero/coefficient/Cn_r">
+        <description> Yaw damping, Cnr -0.22. Falls to 40 % past 40 deg alpha,
+          where the stabilizer wake blankets the fin (what lets a spin settle). </description>
+        <product>
+          <table>
+            <independentVar lookup="row"> aero/alpha-deg </independentVar>
+            <tableData>
+              -180  1.0
+              -140  0.4
+               -40  0.4
+               -15  1.0
+                15  1.0
+                40  0.4
+               140  0.4
+               180  1.0
+            </tableData>
+          </table>
+          <value> -0.055 </value>
+          <property> atmosphere/rho-slugs_ft3 </property>
+          <property> velocities/vt-fps </property>
+          <property> metrics/Sw-sqft </property>
+          <property> metrics/bw-ft </property>
+          <property> metrics/bw-ft </property>
+          <property> velocities/r-aero-rad_sec </property>
+        </product>
+      </function>
+
+      <function name="aero/coefficient/Cn_p">
+        <description> Yaw due to roll rate, Cnp -0.03 </description>
+        <product>
+          <value> -0.0075 </value>
+          <property> atmosphere/rho-slugs_ft3 </property>
+          <property> velocities/vt-fps </property>
+          <property> metrics/Sw-sqft </property>
+          <property> metrics/bw-ft </property>
+          <property> metrics/bw-ft </property>
+          <property> velocities/p-aero-rad_sec </property>
+        </product>
+      </function>
+
+      <function name="aero/coefficient/Cn_rudder">
+        <description> Yaw due to rudder, about -0.12/rad saturating </description>
+        <product>
+          <property> aero/function/surface-effectiveness-beta </property>
+          <property> aero/qbar-psf </property>
+          <property> metrics/Sw-sqft </property>
+          <property> metrics/bw-ft </property>
+          <table>
+            <independentVar lookup="row"> fcs/rudder-pos-rad </independentVar>
+            <tableData>
+              -0.436   0.052
+              -0.300   0.038
+              -0.150   0.019
+               0.000   0.000
+               0.150  -0.019
+               0.300  -0.038
+               0.436  -0.052
+            </tableData>
+          </table>
+        </product>
+      </function>
+
+      <function name="aero/coefficient/Cn_aileron">
+        <description> Adverse yaw </description>
+        <product>
+          <property> aero/qbar-psf </property>
+          <property> metrics/Sw-sqft </property>
+          <property> metrics/bw-ft </property>
+          <property> fcs/left-aileron-pos-rad </property>
+          <value> -0.008 </value>
+        </product>
+      </function>
+    </axis>
+  </aerodynamics>
+</fdm_config>

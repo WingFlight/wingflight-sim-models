@@ -1,0 +1,75 @@
+<?xml version="1.0"?>
+<!--
+  FGAddon's full-scale Fi 156 Storch (14.173 m span) scaled to the 1.60 m span
+  of models/jsbsim/aircraft/wingflight_stol_1m6: 1.60 / 14.173 = 0.11289.
+
+  The native-FDM stream places the model origin at the JSBSim VRP (= CG) of
+  wingflight_stol_1m6. The Storch mesh shares its origin with its own JSBSim
+  model (Storch/Fi-156.xml), whose gear contacts are at, in inches,
+      mains (73.35, +-60.22, -83.975)   tail (316.90, 0, -18.898)
+  so the tail wheel sits 1.653 m higher over a 6.186 m wheelbase and the mesh
+  rests 14.96 deg nose-up. wingflight_stol_1m6 rests 12.53 deg nose-up. To put
+  the mesh's wheels on that ground:
+  - rotate the mesh 2.431 deg nose-up (14.96 - 12.53), and
+  - offset it so the tail-wheel contact lands 0.630 m behind / 0.060 m below
+    the CG in body axes: that point, rotated back by 2.431 deg, divided by the
+    0.11289 scale and with the mesh's own tail-gear position subtracted, is
+    (-2.4510, 0, +0.1857) m.
+  Offsets are applied first and scale with the mesh; the rotation pivots on the
+  origin. Anchoring on the gear is what stops the model floating above or
+  sinking into the runway.
+
+  Fit quality: the tail wheel lands exactly and the mains 3.2 mm high, because
+  the Storch's wheelbase is a fraction longer in proportion than this model's.
+  Scaled length comes out 1.141 m against the model's 1.15 m, so unlike the
+  EDF jet's wrapper this one is very nearly a scale drawing.
+
+  Flaps animate: Storch/Models/storch.xml rotates LHflap/RHflap from
+  surface-positions/flap-pos-norm by 30 deg, which FlightGear fills from the
+  native-FDM flap channel that JSBSim drives from fcs/flap-pos-norm. The mesh
+  travel is 30 deg against the model's 40, so the rendered flap reads a little
+  shallow at full deflection.
+-->
+<PropertyList>
+  <model>
+    <name>storch</name>
+    <path>Aircraft/Storch/Models/storch.xml</path>
+    <offsets>
+      <x-m>-2.4510</x-m>
+      <y-m>0</y-m>
+      <z-m>0.1857</z-m>
+    </offsets>
+  </model>
+
+  <animation>
+    <type>scale</type>
+    <object-name>storch</object-name>
+    <!-- No property: the scale is the constant x/y/z-offset. Factors 0 so the
+         first frame isn't drawn at 1 + offset. -->
+    <x-factor>0</x-factor>
+    <y-factor>0</y-factor>
+    <z-factor>0</z-factor>
+    <x-offset>0.11289</x-offset>
+    <y-offset>0.11289</y-offset>
+    <z-offset>0.11289</z-offset>
+  </animation>
+
+  <animation>
+    <type>rotate</type>
+    <object-name>storch</object-name>
+    <!-- Constant nose-up pitch (right-hand rule about +y, which points right),
+         same convention as Edge540RC and EDFJetRC. -->
+    <factor>0</factor>
+    <offset-deg>2.431</offset-deg>
+    <center>
+      <x-m>0</x-m>
+      <y-m>0</y-m>
+      <z-m>0</z-m>
+    </center>
+    <axis>
+      <x>0</x>
+      <y>1</y>
+      <z>0</z>
+    </axis>
+  </animation>
+</PropertyList>

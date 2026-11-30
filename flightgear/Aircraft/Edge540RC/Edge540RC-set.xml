@@ -1,0 +1,70 @@
+<?xml version="1.0"?>
+<!--
+  Visual-only FlightGear aircraft for Wingflight SITL: the Zivko Edge 540 from
+  FGAddon (GPL, by Torsten Dreyer) shown at 2 m RC scale. The flight dynamics
+  come from models/jsbsim/aircraft/wingflight_3d_2m over FlightGear's
+  native-FDM protocol (fgfs flight-model "null"), which also drives the
+  control-surface and propeller animations.
+
+  Needs FGAddon's "ZivkoEdge" directory in another fg-aircraft path;
+  sitl/launch.ps1 -FlightGear downloads it into work/flightgear-aircraft.
+-->
+<PropertyList>
+  <sim>
+    <description>Edge 540 at 2 m RC scale (Wingflight SITL visual)</description>
+    <author>Wingflight (wrapper), Torsten Dreyer (Edge 540 model)</author>
+    <status>alpha</status>
+    <flight-model>null</flight-model>
+    <model>
+      <path>Aircraft/Edge540RC/Models/Edge540RC.xml</path>
+      <livery>
+        <file type="string"/>
+      </livery>
+    </model>
+    <!-- FlightGear's chase views are sized for full-size aircraft: 25 m behind
+         and 5 m above, which looks almost straight down on a 2 m model.
+         Here: 5 m behind and 1.2 m above the CG (about 13 deg down), in the
+         aircraft's heading/pitch/roll frame, so it follows it through
+         manoeuvres. On the runway (7.9 deg nose-up) the eye is ~0.9 m up. -->
+    <chase-distance-m type="double">-5</chase-distance-m>
+    <view n="2">
+      <config>
+        <y-offset-m type="double">1.2</y-offset-m>
+        <ground-level-nearplane-m type="double">0.2</ground-level-nearplane-m>
+      </config>
+    </view>
+    <view n="5">
+      <config>
+        <y-offset-m type="double">1.2</y-offset-m>
+        <ground-level-nearplane-m type="double">0.2</ground-level-nearplane-m>
+      </config>
+    </view>
+    <!-- Tower view is the RC pilot's eye: fixed at /sim/tower (the launcher
+         moves it next to the start point), always looking at the model. Its
+         default 10 m near plane would clip the model when it flies close. -->
+    <view n="3">
+      <config>
+        <ground-level-nearplane-m type="double">0.2</ground-level-nearplane-m>
+      </config>
+    </view>
+  </sim>
+
+  <nasal>
+    <wingflight>
+      <script><![CDATA[
+        # FlightGear's view manager selects view 0 during init, overriding
+        # --prop:/sim/current-view/view-number. Apply the launcher's start view
+        # (/sim/wingflight/start-view, a /sim/view[n] index) once the sim is up.
+        var applyStartView = func {
+            var v = num(getprop("/sim/wingflight/start-view"));
+            if (v != nil) setprop("/sim/current-view/view-number-raw", v);
+        };
+        var fdmInit = setlistener("/sim/signals/fdm-initialized", func(n) {
+            if (!n.getBoolValue()) return;
+            removelistener(fdmInit);
+            settimer(applyStartView, 1);
+        });
+      ]]></script>
+    </wingflight>
+  </nasal>
+</PropertyList>

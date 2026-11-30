@@ -1,0 +1,37 @@
+# Wingflight CLI preset: SITL barometer, FBUS ESC telemetry and blackbox.
+#
+# For an eeprom.bin you want to keep. A fresh one (sitl\launch.ps1
+# -FreshEeprom) already has all of this, as SITL's config defaults. Apply it
+# with
+#     sitl\launch.ps1 -Preset models\presets\sitl_sensors.txt
+# or by pasting the lines below into the Configurator's CLI. The FC reboots at
+# the end and SITL exits rather than restarting itself - launch it again.
+#
+# Lines starting with # are comments and are not sent.
+#
+# Needs a SITL build with the fake baro detectable, the FBUS master hearing
+# replies over TCP, ESC telemetry compiled in and the file-backed flash. See
+# docs/sensors.md and docs/blackbox.md.
+
+# The fake baro sits on no bus. An eeprom.bin written before it could be
+# detected has NONE here, so SITL never had a barometer.
+set baro_hardware = AUTO
+
+# UART4 (TCP 5764) as the FBUS master. sitl\jsbsim_bridge.py connects there
+# and answers the master's polls as a FrSky ESC. 524288 = FUNCTION_FBUS_MASTER.
+serial 3 524288 115200 57600 0 115200
+
+# Read ESC telemetry from that bus. The FC turns FEATURE_ESC_SENSOR on by itself
+# for this combination.
+set esc_sensor_protocol = FBUS
+
+# SITL has no ADC: take the battery voltage and current from the ESC.
+set battery_meter = ESC
+set current_meter = ESC
+
+# Blackbox to SITL's onboard flash (work\run\blackbox_flash.bin), as on an FC
+# with a flash chip. An older eeprom.bin logs to SERIAL, where nothing listens.
+# See docs/blackbox.md.
+set blackbox_device = SPIFLASH
+
+save

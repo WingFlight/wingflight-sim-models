@@ -1,0 +1,60 @@
+<?xml version="1.0"?>
+<!--
+  FGAddon's full-scale Edge 540 (7.41 m span) scaled to the 2.0 m span of
+  models/jsbsim/aircraft/wingflight_3d_2m: 2.0 / 7.41 = 0.27.
+
+  The native-FDM stream places the model origin at the JSBSim VRP (= CG) of
+  wingflight_3d_2m. The Edge mesh has its origin at the main-wheel contact
+  point, and its tail wheel touches 4.356 m aft / 0.699 m up, a 9.11 deg ground
+  line (ZivkoEdge540-jsbsim.xml). wingflight_3d_2m rests at 7.87 deg nose-up
+  with the CG 0.248 m above the ground and its mains 0.15 m ahead. To put both
+  wheels of the mesh on that ground:
+  - rotate the mesh 1.245 deg nose-up (9.11 - 7.87) about the CG, and
+  - offset it so the main-wheel contact lands 0.150 m ahead of / 0.271 m below
+    the CG in body axes: that point, rotated back by 1.245 deg and divided by
+    the 0.27 scale, is (-0.5336, 0, -1.0143) m.
+  Scale and rotation both pivot on the origin, so their order doesn't matter;
+  the offsets are applied first and scale with the mesh.
+-->
+<PropertyList>
+  <model>
+    <name>edge</name>
+    <path>Aircraft/ZivkoEdge/Models/ZivkoEdge540.xml</path>
+    <offsets>
+      <x-m>-0.5336</x-m>
+      <y-m>0</y-m>
+      <z-m>-1.0143</z-m>
+    </offsets>
+  </model>
+
+  <animation>
+    <type>scale</type>
+    <object-name>edge</object-name>
+    <!-- No property: the scale is the constant x/y/z-offset. Factors 0 so the
+         first frame isn't drawn at 1 + offset. -->
+    <x-factor>0</x-factor>
+    <y-factor>0</y-factor>
+    <z-factor>0</z-factor>
+    <x-offset>0.27</x-offset>
+    <y-offset>0.27</y-offset>
+    <z-offset>0.27</z-offset>
+  </animation>
+
+  <animation>
+    <type>rotate</type>
+    <object-name>edge</object-name>
+    <!-- Constant nose-up pitch (right-hand rule about +y, which points right). -->
+    <factor>0</factor>
+    <offset-deg>1.245</offset-deg>
+    <center>
+      <x-m>0</x-m>
+      <y-m>0</y-m>
+      <z-m>0</z-m>
+    </center>
+    <axis>
+      <x>0</x>
+      <y>1</y>
+      <z>0</z>
+    </axis>
+  </animation>
+</PropertyList>

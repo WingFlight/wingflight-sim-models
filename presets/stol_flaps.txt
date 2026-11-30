@@ -1,0 +1,93 @@
+# Wingflight CLI preset: 1.6 m STOL model with slotted flaps.
+#
+# For models/jsbsim/aircraft/wingflight_stol_1m6. Apply it with
+#     sitl\apply_preset.py models\presets\stol_flaps.txt
+# or by pasting the lines below into the Configurator's CLI. Either way the FC
+# reboots at the end, and SITL exits rather than restarting itself - launch it
+# again. sitl\launch.ps1 -Preset does the whole cycle.
+#
+# Lines starting with # are comments and are not sent.
+#
+# Nothing here is a firmware change. Flaps on Wingflight are ordinary mixer
+# rules; what makes them more than two servos following a switch is the per
+# rule `speed` (slew), `curve` (shaping) and `role` (the tag that lets an
+# in-flight adjustment find them) added in the mixer-rule work.
+#
+# Flaps need S5/S6, which SITL could not drive before
+# WingFlight/wingflight-firmware#93. On an eeprom.bin written by an older
+# build, launch once with -FreshEeprom or the flaps will silently never move.
+
+# Descriptive only - the firmware does not branch on model_type. It tells the
+# Configurator to show the raw mixer-rule editor, which it has to for rules 5
+# and up to be visible.
+set model_type = CUSTOM
+
+# ---------------------------------------------------------------------------
+# Curve 1: the flap schedule.
+#
+# AUX1 is a 3-position switch, so the mixer sees -1000 / 0 / +1000. The curve
+# rectifies that to 0 / 500 / 1000, which does two things:
+#
+#   - it maps "switch down" to flaps UP rather than to full negative travel,
+#     which is what a raw linear rule would do, and
+#   - because the output is never negative, a rule using it stays at zero when
+#     the flaps are up no matter what weight it carries. That is what makes
+#     the compensation rule below safe to adjust in flight: with an offset
+#     instead, changing the gain would leave a standing elevator trim with the
+#     flaps retracted.
+#
+# The mid point sits at exactly half travel (20 deg of 40). Move it to shift
+# the take-off detent without touching the landing one - on this airframe the
+# first half of the deflection is nearly all lift and very little drag, so a
+# lower mid setting is the one you want for a short take-off.
+# ---------------------------------------------------------------------------
+mixer curve 1 count 3
+mixer curve 1 point 0 -1000 0
+mixer curve 1 point 1 0 500
+mixer curve 1 point 2 1000 1000
+
+# ---------------------------------------------------------------------------
+# Flap servos on S5 and S6, one per wing, both driven the same way.
+#
+# Syntax: rule <i> <op> <input> <output> <weight> <offset> <weightNeg> <speed>
+#         <curve> <condition> <role>
+#
+# speed 1200 slews the rule's own contribution so full travel takes 2 s, which
+# is what stops a flap change from being a step input to the pitch loop. The
+# JSBSim model applies a matching mechanical limit, so whichever is slower
+# wins and the two agree; drop the model's rate_limit to let this dominate.
+#
+# curve 2 is the flap schedule above (the field is 1-based: 2 = curve 1).
+#
+# The bridge reads S5/S6 as a one-sided channel: 1000 us is flaps up, 2000 us
+# is 40 deg. The rule evaluates out = (offset + weight * curve) / 1000, so
+# weight 2000 with offset -1000 turns the curve's 0..1 into -1..+1 - exactly
+# 1000..2000 us at the servo, with the mid detent landing on 1500 us and 20
+# deg. Weight 1000 would only reach half travel.
+# ---------------------------------------------------------------------------
+mixer rule 5 set AUX1 S5 2000 -1000 2000 1200 2 0 0
+mixer rule 6 set AUX1 S6 2000 -1000 2000 1200 2 0 0
+
+# ---------------------------------------------------------------------------
+# Flap-to-elevator compensation.
+#
+# The model balloons nose-up by Cm +0.065 at full flap (a flapped wing throws
+# far more downwash at the tail than the wing's own camber moment can offset),
+# so compensation is DOWN elevator and the weight is positive.
+#
+# `add` rather than `set`, so it trims on top of whatever the pitch loop is
+# already asking for on S3, and it must come after rule 2 - rules evaluate in
+# index order and rule 2 does `set SP S3`.
+#
+# role 1 is MIXER_RULE_ROLE_FLAP_COMPENSATION. The mixer evaluator never reads
+# it; it is the tag that lets ADJUSTMENT_FLAP_COMPENSATION_GAIN find this rule
+# (and any others like it on a V-tail or flying wing) and scale them together
+# from a transmitter knob, preserving each rule's sign. Bind it with
+# `adjrange` to tune the balloon out in the air rather than by trial landings.
+#
+# 120 is a starting point: about 12 % of elevator travel at full flap. Expect
+# to adjust it - that is the point of having the role.
+# ---------------------------------------------------------------------------
+mixer rule 7 add AUX1 S3 120 0 120 0 2 0 1
+
+save

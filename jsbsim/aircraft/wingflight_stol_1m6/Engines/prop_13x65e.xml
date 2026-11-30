@@ -1,0 +1,65 @@
+<?xml version="1.0"?>
+<!--
+  13x6.5 electric prop (APC 13x6.5E class), 2 blades, ~55 g.
+  ixx = (1/12) * 0.055 kg * (13 * 0.0254 m)^2.
+
+  C_THRUST / C_POWER vs advance ratio J: the shape of the 3D model's 22x10E
+  tables (themselves derived from JSBSim's bundled DJI_9450), with J scaled by
+  the pitch/diameter ratio (0.500 against 0.455) and the coefficients scaled to
+  a static CT of 0.100 and CP of 0.045. Negative values past zero thrust model
+  windmilling.
+
+  A big, low-pitch prop is the point on this airframe: it makes static thrust
+  rather than speed, and its slipstream is what keeps the tail and the inboard
+  wing flying at approach speeds a cleaner aircraft would stall at.
+-->
+<propeller name="Prop 13x6.5E" version="1.1">
+  <ixx unit="KG*M2"> 0.00050 </ixx>
+  <diameter unit="IN"> 13 </diameter>
+  <numblades> 2 </numblades>
+  <constspeed> 0 </constspeed>
+
+  <table name="C_THRUST" type="internal">
+    <tableData>
+      0.000   0.1000
+      0.055   0.0972
+      0.110   0.0938
+      0.165   0.0896
+      0.220   0.0847
+      0.275   0.0793
+      0.330   0.0731
+      0.385   0.0659
+      0.440   0.0579
+      0.495   0.0488
+      0.550   0.0395
+      0.605   0.0296
+      0.660   0.0193
+      0.715   0.0088
+      0.762   0.0000
+      0.880  -0.0212
+      1.100  -0.0588
+    </tableData>
+  </table>
+
+  <table name="C_POWER" type="internal">
+    <tableData>
+      0.000   0.0450
+      0.055   0.0433
+      0.110   0.0415
+      0.165   0.0397
+      0.220   0.0378
+      0.275   0.0358
+      0.330   0.0336
+      0.385   0.0311
+      0.440   0.0281
+      0.495   0.0250
+      0.550   0.0216
+      0.605   0.0177
+      0.660   0.0135
+      0.715   0.0089
+      0.762   0.0042
+      0.880  -0.0045
+      1.100  -0.0169
+    </tableData>
+  </table>
+</propeller>

@@ -1,0 +1,23 @@
+<?xml version="1.0"?>
+<!--
+  6S inrunner for a 90 mm EDF (HET 700-68 / Freewing 3748 class).
+  JSBSim's brushless DC model: current = (throttle * maxvolts - rpm / Kv) / R,
+  torque = (current - noloadcurrent) / Kt.
+
+  coilresistance is the *effective* loop resistance (motor ~0.02 ohm + 6S pack
+  internal resistance + ESC/wiring). It sets the peak current, and with it the
+  static thrust: at full throttle the fan settles near 33000 rpm, so the
+  back-EMF is 33000/1500 = 22.0 V and the 3.2 V left across 0.035 ohm draws
+  about 92 A - a realistic 90 mm 6S number (~2300 W in).
+
+  maxvolts is a FULL 6S pack (4.2 V/cell). sitl/jsbsim_bridge.py scales the
+  throttle by (pack open-circuit voltage / 25.2 V) as the pack discharges
+  (the bridge option no-battery keeps it full). Keep CELLS in the bridge's aircraft profile in
+  sync with this.
+-->
+<brushless_dc_motor name="BLDC 6S 1500Kv">
+  <velocityconstant> 1500 </velocityconstant>
+  <coilresistance> 0.035 </coilresistance>
+  <noloadcurrent> 2.0 </noloadcurrent>
+  <maxvolts> 25.2 </maxvolts>
+</brushless_dc_motor>
