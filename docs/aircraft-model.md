@@ -40,11 +40,12 @@ nosed over or inverted, it goes back to the start after 2 s.
 FlightGear opens in **Tower view**, the RC pilot's eye:
 - **Position:** fixed, 15 m to the right of the take-off point, at 1.7 m eye
   height above the scenery there.
-- **Behaviour:** it turns to follow the aircraft at a fixed 55° field of view,
-  with no auto-zoom.
+- **Behaviour:** it turns to follow the aircraft and zooms in with distance, from
+  55° up to 25 m to 21° at 100 m and 12° at most. `-NoFgZoom` keeps it at 55°.
 - **Moving it:** `-PilotAlongM` (metres along the start heading, default 0) and
   `-PilotSideM` (metres to the right, negative = left, default 15).
-- **In the sim:** `V` cycles views; `X` / `Shift+X` zooms.
+- **In the sim:** `V` cycles views; `X` / `Shift+X` zooms, which pauses the
+  auto-zoom until the next view change.
 
 `-FgView 2` gives **Chase view** instead, a camera 5 m behind and 1.2 m above
 the aircraft that follows its heading, pitch and roll. FlightGear's stock chase
