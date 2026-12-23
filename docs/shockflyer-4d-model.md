@@ -9,8 +9,8 @@ of any particular kit — it is a physically consistent baseline built from
 typical geometry, with every tunable in one file.
 
 It exists to fly **Wingflight's bidirectional (4D) throttle and reverse flight**
-(`throttle_mode = BIDIRECTIONAL`, `flight/reverse_flight.c`, firmware branch
-`feature/4d`, [PR #267](https://github.com/WingFlight/wingflight-firmware/pull/267))
+(`throttle_mode = BIDIRECTIONAL`, `flight/reverse_flight.c`, firmware
+[PR #320](https://github.com/WingFlight/wingflight-firmware/pull/320))
 in closed loop. The firmware's own SITL check drives that logic with a scripted
 gyro, which proves the logic but not the tuning. Against this model the
 firmware has to actually fly the aircraft through the stop.
@@ -30,10 +30,10 @@ default, layout B as an option.
 
 ## Using it
 
-Needs a SITL built from `feature/4d`. Point the launcher at that checkout:
+Needs a SITL built from firmware with PR #320. Point the launcher at that checkout:
 
 ```powershell
-$env:WINGFLIGHT_FIRMWARE_DIR = "C:\path\to\wingflight-firmware"   # on feature/4d, make TARGET=SITL done
+$env:WINGFLIGHT_FIRMWARE_DIR = "C:\path\to\wingflight-firmware"   # with PR #320, make TARGET=SITL done
 
 # First time: fresh eeprom, apply the 4D preset, then fly
 .\sitl\launch.ps1 -Aircraft wingflight_4d_shock -FreshEeprom `
@@ -49,10 +49,10 @@ $env:WINGFLIGHT_FIRMWARE_DIR = "C:\path\to\wingflight-firmware"   # on feature/4
   sent when the tool exits, rest at 1500 µs. Without that they would be
   1000 µs, which is full reverse.
 - **ARM needs a switch:** AUX1 high. AUX1 also keeps THRUST VECTOR on over its
-  whole range. AUX2 low/mid/high is rate / ATT HOLD / MANUAL, AUX3 high is
+  whole range. AUX2 low/mid/high is RATE / ATT HOLD / MANUAL, AUX3 high is
   PASSTHROUGH. Arm with the stick within ±40 µs of the middle.
 - **Layout B** (one aileron servo on S1, gimbal yaw on its own servo on S2):
-  change the two mixer rules and `reverse_coupled_axes` as the preset's comments
+  change the two mixer rules and `reverse_yaw_gyro` as the preset's comments
   say, and launch with `-GimbalLayout separate`.
 - The pack is a 3S 650 mAh (`-BatteryMah` changes it); the launcher now takes
   the default per aircraft.
@@ -171,6 +171,10 @@ reverse, the aircraft really flies tail-first (18.7 m/s backwards, roll ±1°
 once settled), and it comes back to forward flight. The check that fails is
 the reversal itself: **the aircraft rolls through 179°**. The next section
 explains why.
+
+With firmware PR #320 and its defaults, 9 of 11 pass (five runs): the reversal
+still rolls through 180°, and so does the change back to forward. The numbers
+here and below are from the older `feature/4d` build.
 
 ## What the model says about the firmware's defaults
 

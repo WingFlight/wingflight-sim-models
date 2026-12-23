@@ -8,9 +8,8 @@
 #
 # Lines starting with # are comments and are not sent.
 #
-# Needs firmware with bidirectional (4D) throttle: the feature/4d branch of
-# wingflight-firmware (PR #267), where throttle_mode and the reverse_* settings
-# exist. Older firmware rejects those lines and apply_preset.py says so.
+# Needs firmware with bidirectional (4D) throttle: wingflight-firmware PR #320,
+# where throttle_mode and the reverse_* settings exist. Older firmware rejects those lines and apply_preset.py says so.
 #
 # This is the SITL version of nexus-4d.config from the 4D setup guide
 # (4D_SETUP_NEXUS.md): the same throttle, reverse-flight, mixer, mode and
@@ -39,11 +38,11 @@ set throttle_reverse_hysteresis = 50
 set throttle_reverse_limit = 100
 set reverse_motor_time = 80
 set reverse_time_constant = 400
-set reverse_surface_gain = 100
 set reverse_fade = 15
 set reverse_motor_dwell = 0
-# Layout A: the rudder servo also tilts the gimbal in yaw (bit 2). Layout B: 0.
-set reverse_coupled_axes = 4
+# Layout A: the rudder servo also tilts the gimbal in yaw, so its gyro follows
+# the thrust. Layout B: MOTION.
+set reverse_yaw_gyro = THRUST
 
 # ---------------------------------------------------------------------------
 # Mixer, layout A (the bridge's default, --gimbal-layout linked):
@@ -52,7 +51,7 @@ set reverse_coupled_axes = 4
 # The model gives the gimbal the same sign convention as the surfaces (+1 =
 # nose down / nose left), so TP gets the same +1000 weight as the elevator.
 # The linked rudder gets no TY rule: the firmware blends the gimbal into the
-# yaw loop's output on that servo (reverse_coupled_axes).
+# yaw loop's output on that servo (reverse_yaw_gyro = THRUST).
 # ---------------------------------------------------------------------------
 set model_type = CUSTOM
 mixer rule reset
@@ -64,7 +63,7 @@ mixer rule 4 set ST M1 1000 0
 mixer rule 5 set TP S5 1000 0
 
 # Layout B (one aileron servo on S1, gimbal yaw on its own servo on S2): replace
-# rules 0 and 1, set reverse_coupled_axes = 0, and start the bridge with
+# rules 0 and 1, set reverse_yaw_gyro = MOTION, and start the bridge with
 # --gimbal-layout separate (launch.ps1 -GimbalLayout separate).
 # mixer rule 0 set SR S1 1000 0
 # mixer rule 1 set TY S2 1000 0
@@ -73,12 +72,13 @@ mixer rule 5 set TP S5 1000 0
 # Modes. aux <slot> <permanent id> <aux channel, 0 = AUX1/CH5> <from> <to> 0 0
 # ARM is required: with 4D throttle the sticks can never arm or disarm (full
 # rudder at any throttle is a normal 4D manoeuvre). This preset therefore does
-# configure arming, unlike the jet's, and takes slots 0-4.
+# configure arming, unlike the jet's, and takes slots 0-5.
 #   AUX1 high              ARM
 #   AUX1 whole range       THRUST VECTOR (the gimbal loop; its outputs are zero
 #                          with the mode off, and the gimbal is the main control
 #                          near the hover). 875-2125: a range's end is exclusive.
-#   AUX2 low / mid / high  rate / ATT HOLD / MANUAL
+#   AUX2 low / mid / high  RATE / ATT HOLD / MANUAL. RATE needs its switch: with
+#                          none on, the FC flies DAMPED, where the gyro only damps.
 #   AUX3 high              PASSTHROUGH (raw bailout, nothing flips)
 # With sitl\joystick_rc.py, bind buttons or switches to AUX1-AUX3.
 # ---------------------------------------------------------------------------
@@ -87,6 +87,7 @@ aux 1 63 0 875 2125 0 0
 aux 2 6 1 1300 1700 0 0
 aux 3 59 1 1700 2125 0 0
 aux 4 12 2 1700 2125 0 0
+aux 5 66 1 875 1300 0 0
 
 # ---------------------------------------------------------------------------
 # Failsafe: zero thrust (never the low end, which would be full reverse),
