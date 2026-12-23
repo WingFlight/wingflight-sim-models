@@ -1,0 +1,56 @@
+<?xml version="1.0"?>
+<!--
+  FGAddon's full-scale Edge 540 (7.41 m span) scaled to the 1.0 m span of
+  models/jsbsim/aircraft/wingflight_4d_shock: 1.0 / 7.41 = 0.135. A stand-in:
+  shockflyers are often profile Edges, but this mesh has a round fuselage and a
+  canopy, and the motor gimbal and the prop's spin direction are not shown -
+  FlightGear's native-FDM packet has no channel for either. Nothing here
+  affects flight.
+
+  The native-FDM stream places the model origin at the JSBSim VRP (= CG). The
+  Edge mesh has its origin at the main-wheel contact point and a 9.11 deg
+  ground line (see Edge540RC). wingflight_4d_shock rests at 7.1 deg nose-up
+  with its mains 0.05 m ahead of / 0.111 m below the CG (compressed). So:
+  - rotate the mesh 2.01 deg nose-up (9.11 - 7.1) about the CG, and
+  - offset it so the main-wheel contact lands there: that point, rotated back
+    by 2.01 deg and divided by the 0.135 scale, is (-0.3414, 0, -0.8350) m.
+-->
+<PropertyList>
+  <model>
+    <name>edge</name>
+    <path>Aircraft/ZivkoEdge/Models/ZivkoEdge540.xml</path>
+    <offsets>
+      <x-m>-0.3414</x-m>
+      <y-m>0</y-m>
+      <z-m>-0.8350</z-m>
+    </offsets>
+  </model>
+
+  <animation>
+    <type>scale</type>
+    <object-name>edge</object-name>
+    <x-factor>0</x-factor>
+    <y-factor>0</y-factor>
+    <z-factor>0</z-factor>
+    <x-offset>0.135</x-offset>
+    <y-offset>0.135</y-offset>
+    <z-offset>0.135</z-offset>
+  </animation>
+
+  <animation>
+    <type>rotate</type>
+    <object-name>edge</object-name>
+    <factor>0</factor>
+    <offset-deg>2.01</offset-deg>
+    <center>
+      <x-m>0</x-m>
+      <y-m>0</y-m>
+      <z-m>0</z-m>
+    </center>
+    <axis>
+      <x>0</x>
+      <y>1</y>
+      <z>0</z>
+    </axis>
+  </animation>
+</PropertyList>

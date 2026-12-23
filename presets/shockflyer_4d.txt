@@ -1,0 +1,102 @@
+# Wingflight CLI preset: 4D shockflyer, bidirectional throttle and a motor gimbal.
+#
+# For models/jsbsim/aircraft/wingflight_4d_shock. Apply it with
+#     sitl\launch.ps1 -Aircraft wingflight_4d_shock -FreshEeprom -Preset models\presets\shockflyer_4d.txt
+# or with sitl\apply_preset.py, or by pasting the lines below into the
+# Configurator's CLI. The FC reboots at the end, and SITL exits rather than
+# restarting itself - launch it again (launch.ps1 -Preset does the cycle).
+#
+# Lines starting with # are comments and are not sent.
+#
+# Needs firmware with bidirectional (4D) throttle: wingflight-firmware PR #320,
+# where throttle_mode and the reverse_* settings exist. Older firmware rejects those lines and apply_preset.py says so.
+#
+# This is the SITL version of nexus-4d.config from the 4D setup guide
+# (4D_SETUP_NEXUS.md): the same throttle, reverse-flight, mixer, mode and
+# failsafe settings, without the Nexus pin remaps - SITL has eight servo
+# outputs, so S5 needs no resource juggling. Docs: docs/shockflyer-4d-model.md.
+
+# ---------------------------------------------------------------------------
+# Motor: bidirectional. SITL sends a bidirectional motor to the bridge as the
+# signed command itself, -1..1 (target.c pwmWriteMotor()), and the model's ESC
+# does the braking and reversing. SITL has four motor outputs and arming checks
+# every one of them (MOTOR_PROTOCOL otherwise), so all four are set.
+# ---------------------------------------------------------------------------
+set motor_control_mode = 1,1,1,1
+
+# ---------------------------------------------------------------------------
+# Throttle: zero thrust at mid stick, forward above, reverse below. These are
+# the firmware defaults, spelled out so they are in one place to tune. The
+# model has opinions about two of them - run
+#     work\venv\Scripts\python.exe tests\physics_validation.py --aircraft wingflight_4d_shock --only reversal reversal-flight
+# and compare (docs/shockflyer-4d-model.md, "What the model says about the
+# defaults").
+# ---------------------------------------------------------------------------
+set throttle_mode = BIDIRECTIONAL
+set throttle_deadband = 40
+set throttle_reverse_hysteresis = 50
+set throttle_reverse_limit = 100
+set reverse_motor_time = 80
+set reverse_time_constant = 400
+set reverse_fade = 15
+set reverse_motor_dwell = 0
+# Layout A: the rudder servo also tilts the gimbal in yaw, so its gyro follows
+# the thrust. Layout B: MOTION.
+set reverse_yaw_gyro = THRUST
+
+# ---------------------------------------------------------------------------
+# Mixer, layout A (the bridge's default, --gimbal-layout linked):
+#   S1/S2 ailerons, S3 elevator, S4 rudder + gimbal yaw on one servo,
+#   S5 gimbal pitch from the thrust vector loop (TP), M1 the motor.
+# The model gives the gimbal the same sign convention as the surfaces (+1 =
+# nose down / nose left), so TP gets the same +1000 weight as the elevator.
+# The linked rudder gets no TY rule: the firmware blends the gimbal into the
+# yaw loop's output on that servo (reverse_yaw_gyro = THRUST).
+# ---------------------------------------------------------------------------
+set model_type = CUSTOM
+mixer rule reset
+mixer rule 0 set SR S1 1000 0
+mixer rule 1 set SR S2 -1000 0
+mixer rule 2 set SP S3 1000 0
+mixer rule 3 set SY S4 1000 0
+mixer rule 4 set ST M1 1000 0
+mixer rule 5 set TP S5 1000 0
+
+# Layout B (one aileron servo on S1, gimbal yaw on its own servo on S2): replace
+# rules 0 and 1, set reverse_yaw_gyro = MOTION, and start the bridge with
+# --gimbal-layout separate (launch.ps1 -GimbalLayout separate).
+# mixer rule 0 set SR S1 1000 0
+# mixer rule 1 set TY S2 1000 0
+
+# ---------------------------------------------------------------------------
+# Modes. aux <slot> <permanent id> <aux channel, 0 = AUX1/CH5> <from> <to> 0 0
+# ARM is required: with 4D throttle the sticks can never arm or disarm (full
+# rudder at any throttle is a normal 4D manoeuvre). This preset therefore does
+# configure arming, unlike the jet's, and takes slots 0-5.
+#   AUX1 high              ARM
+#   AUX1 whole range       THRUST VECTOR (the gimbal loop; its outputs are zero
+#                          with the mode off, and the gimbal is the main control
+#                          near the hover). 875-2125: a range's end is exclusive.
+#   AUX2 low / mid / high  RATE / ATT HOLD / MANUAL. RATE needs its switch: with
+#                          none on, the FC flies DAMPED, where the gyro only damps.
+#   AUX3 high              PASSTHROUGH (raw bailout, nothing flips)
+# With sitl\joystick_rc.py, bind buttons or switches to AUX1-AUX3.
+# ---------------------------------------------------------------------------
+aux 0 0 0 1700 2125 0 0
+aux 1 63 0 875 2125 0 0
+aux 2 6 1 1300 1700 0 0
+aux 3 59 1 1700 2125 0 0
+aux 4 12 2 1700 2125 0 0
+aux 5 66 1 875 1300 0 0
+
+# ---------------------------------------------------------------------------
+# Failsafe: zero thrust (never the low end, which would be full reverse),
+# surfaces level for 1 s, then disarm.
+# ---------------------------------------------------------------------------
+set failsafe_procedure = AUTO-LAND
+set failsafe_off_delay = 10
+
+# Log the reverse-flight estimator (debug 0-7, see the setup guide section 10).
+set debug_mode = REVERSE_FLIGHT
+
+save

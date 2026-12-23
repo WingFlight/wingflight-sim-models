@@ -1,0 +1,28 @@
+<?xml version="1.0"?>
+<!--
+  3S outrunner for a 1 m 4D shockflyer (2208/2212 class, 1100 Kv).
+  JSBSim's brushless DC model: current = (throttle * maxvolts - rpm / Kv) / R,
+  torque = (current - noloadcurrent) / Kt.
+
+  coilresistance is the *effective* loop resistance (motor ~0.10 ohm + a 3S
+  650 mAh pack ~0.09 ohm + ESC/wiring). With the 9x4.7 3D prop that settles at
+  about 9900 rpm and 18 A at full throttle, static - about 0.8 kg of thrust, so
+  a 320 g airframe has a thrust/weight of 2.5 in either direction.
+
+  maxvolts is a FULL 3S pack (4.2 V/cell). sitl/jsbsim_bridge.py scales the
+  throttle by (pack open-circuit voltage / 12.6 V) as the pack discharges (the
+  bridge option no-battery keeps it full). Keep cells in the bridge's aircraft
+  profile, and the ESC constants in the model's Throttle channel, in step with
+  this file.
+
+  The motor only ever turns one way here: JSBSim's propeller cannot run
+  backwards. Reverse thrust is the model's ESC (the Throttle channel in
+  wingflight_4d_shock.xml) braking this motor to a stop and turning the whole
+  thruster round - see docs/shockflyer-4d-model.md.
+-->
+<brushless_dc_motor name="BLDC 3S 1100Kv">
+  <velocityconstant> 1100 </velocityconstant>
+  <coilresistance> 0.20 </coilresistance>
+  <noloadcurrent> 0.6 </noloadcurrent>
+  <maxvolts> 12.6 </maxvolts>
+</brushless_dc_motor>
