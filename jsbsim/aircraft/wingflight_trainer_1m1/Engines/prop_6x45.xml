@@ -1,0 +1,59 @@
+<?xml version="1.0"?>
+<!--
+  6 inch electric prop, 2 blades, ~5 g.  ixx = (1/12) * 0.005 kg * (6 * 0.0254 m)^2.
+
+  Shape of the STOL model's 13x6.5 tables; the advance-ratio, thrust and power
+  scales are fitted to the logged accelerometer (thrust minus drag) over
+  throttle and airspeed, see docs/trainer-model.md. They describe this motor and
+  prop together, installed, rather than a bench test of the prop.
+-->
+<propeller name="Prop 6x4.5" version="1.1">
+  <ixx unit="KG*M2"> 0.0000097 </ixx>
+  <diameter unit="IN"> 6 </diameter>
+  <numblades> 2 </numblades>
+  <constspeed> 0 </constspeed>
+
+  <table name="C_THRUST" type="internal">
+    <tableData>
+      0.000   0.0611
+      0.087   0.0594
+      0.175   0.0573
+      0.262   0.0547
+      0.350   0.0518
+      0.437   0.0485
+      0.524   0.0447
+      0.612   0.0403
+      0.699   0.0354
+      0.787   0.0298
+      0.874   0.0241
+      0.961   0.0181
+      1.049   0.0118
+      1.136   0.0054
+      1.211   0.0000
+      1.398  -0.0130
+      1.748  -0.0359
+    </tableData>
+  </table>
+
+  <table name="C_POWER" type="internal">
+    <tableData>
+      0.000   0.0800
+      0.087   0.0769
+      0.175   0.0737
+      0.262   0.0705
+      0.350   0.0672
+      0.437   0.0636
+      0.524   0.0597
+      0.612   0.0553
+      0.699   0.0499
+      0.787   0.0444
+      0.874   0.0384
+      0.961   0.0314
+      1.049   0.0240
+      1.136   0.0158
+      1.211   0.0075
+      1.398  -0.0080
+      1.748  -0.0300
+    </tableData>
+  </table>
+</propeller>
