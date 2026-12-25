@@ -1,0 +1,18 @@
+<?xml version="1.0"?>
+<!--
+  3S 2306 outrunner. JSBSim's brushless DC model:
+  current = (throttle * maxvolts - rpm / Kv) / R, torque = (current - noloadcurrent) / Kt.
+
+  coilresistance is the effective loop resistance (motor, pack, ESC, wiring),
+  fitted with the prop. It gives ~23 A static, against a ~24 A peak in the
+  October ESKY logs, which the fit did not use.
+
+  maxvolts is a FULL 3S pack (4.2 V/cell); sitl/jsbsim_bridge.py scales the
+  throttle as it discharges. Keep cells in the bridge's profile in sync.
+-->
+<brushless_dc_motor name="BLDC 3S 2250Kv">
+  <velocityconstant> 2250 </velocityconstant>
+  <coilresistance> 0.19 </coilresistance>
+  <noloadcurrent> 1.0 </noloadcurrent>
+  <maxvolts> 12.6 </maxvolts>
+</brushless_dc_motor>

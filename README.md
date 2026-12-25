@@ -8,6 +8,7 @@ in simulation: its SITL target flies these models in [JSBSim](https://github.com
 | `jsbsim/aircraft/wingflight_3d_2m` | 2 m 3D aerobatic plane, 12S brushless, 22x10 prop | [aircraft-model.md](docs/aircraft-model.md) |
 | `jsbsim/aircraft/wingflight_edf_jet` | 90 mm EDF jet with thrust vectoring | [edf-jet-model.md](docs/edf-jet-model.md) |
 | `jsbsim/aircraft/wingflight_stol_1m6` | 1.6 m STOL plane with flaps | [stol-flaps-model.md](docs/stol-flaps-model.md) |
+| `jsbsim/aircraft/wingflight_trainer_1m1` | 1.1 m foam high-wing trainer, 3S, identified from flight logs | [trainer-model.md](docs/trainer-model.md) |
 | `jsbsim/aircraft/wingflight_4d_shock` | 1 m 4D shockflyer, bidirectional 3S motor on a pitch/yaw gimbal | [shockflyer-4d-model.md](docs/shockflyer-4d-model.md) |
 
 The docs give each model's baseline numbers, validation results and tuning handles.
